@@ -1,6 +1,6 @@
 name: Vérification
 on:
-  push: { branches: [main], tags: ["v*"] }
+  push: { branches: [main] }
   pull_request:
 permissions: { contents: read }
 jobs:
@@ -64,7 +64,7 @@ jobs:
           if ((Invoke-WebRequest http://127.0.0.1:8080/).Content -notmatch 'Proxmox Cloud Manager') { exit 1 }
           Stop-Process -Id $p.Id -Force
   publication:
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push'
     needs: [tests, docker, windows]
     runs-on: ubuntu-latest
     permissions: { contents: write }
@@ -72,11 +72,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npm ci --prefix frontend && npm run build --prefix frontend
-      - name: Archive prête à lancer
+      - name: Archive prête à lancer, si ce numéro de version n'est pas encore publié
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
+          v=v$(node -p "require('./frontend/package.json').version")
+          if gh release view "$v" >/dev/null 2>&1; then echo "$v existe déjà"; exit 0; fi
+          npm ci --prefix frontend && npm run build --prefix frontend
           d=proxmox-cloud-manager; mkdir -p $d/backend
           cp -r frontend/dist $d/static; cp -r backend/app backend/requirements.txt $d/backend/; cp demarrer.ps1 LICENSE $d/
           zip -qr $d.zip $d
-          gh release create "$GITHUB_REF_NAME" $d.zip --title "Version ${GITHUB_REF_NAME#v}" --notes "Sous Windows : décompresser l'archive, puis lancer demarrer.ps1. Détails dans docs/01-installation.md."
+          gh release create "$v" $d.zip --target "$GITHUB_SHA" --title "Version ${v#v}" --notes "Sous Windows : décompresser l'archive, puis lancer demarrer.ps1. Détails dans docs/01-installation.md."
