@@ -21,7 +21,7 @@ vms, snaps, tasks = {}, {}, {}
 def add(name, state="on"):
     u = str(uuid.uuid4())
     vms[u] = {"uuid": u, "name": name, "power_state": state, "num_vcpus": 2, "num_cores_per_vcpu": 1, "memory_mb": 4096,
-              "host_uuid": HOST if state == "on" else None, "vm_nics": [{"ip_address": "192.0.2.60", "mac_address": "50:6b:8d:00:00:01"}],
+              "host_uuid": HOST if state == "on" else None, "vm_nics": [{"ip_address": "192.0.2.60", "mac_address": "50:6b:8d:00:00:01", "network_uuid": NET}],
               "vm_disk_info": [{"is_cdrom": False, "size": 40 * 2**30, "disk_address": {"disk_label": "scsi.0"}}]}
     return u
 

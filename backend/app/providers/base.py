@@ -128,6 +128,11 @@ class Provider:
     def test(self) -> dict: raise NotImplementedError
     def inventory(self) -> Inventory: raise NotImplementedError
     def detail(self, ref) -> dict: return {}
+    def traits(self, ref) -> dict:
+        """Système et réseaux d'une machine, pour la topologie."""
+        d = self.detail(ref)
+        return {"os": d.get("os", ""), "networks": [n["value"].split(" · ")[0] for n in d.get("networks", [])]}
+
     def history(self, ref) -> list: return []  # mesures des dernières 24 h : t, cpu, mem, disk (en %)
     def options(self) -> dict: raise NotImplementedError
     def create(self, spec: dict, step) -> str: raise NotImplementedError

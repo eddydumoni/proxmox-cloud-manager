@@ -7,8 +7,9 @@
 | Requêtes du connecteur Proxmox | **Un Proxmox VE 9.2 en service**, 27 décembre 2026 | Cycle complet réussi, conteneur et VM |
 | Connecteur VMware, ESXi et vCenter | [vcsim](https://github.com/vmware/govmomi/tree/main/vcsim), simulateur de govmomi | Cycle complet réussi |
 | Connecteur Nutanix | Une imitation écrite pour ce projet | Cycle réussi, **sans valeur de preuve sur un vrai cluster** |
-| API, droits, quotas, baux, alertes, console | Tests automatiques, SQLite et PostgreSQL | 17 tests réussis |
+| API, droits, quotas, baux, alertes, console | Tests automatiques, SQLite et PostgreSQL | 18 tests réussis |
 | Interface | Parcours complet dans Chromium | Réussi, sans erreur JavaScript |
+| Démo publique | Parcours dans Chromium, servie dans un sous-dossier | Réussi, sans aucune requête extérieure |
 
 **Ce qui reste à faire :** relier le portail lui-même à un Proxmox réel avec un jeton. Le portail a été développé sur un poste qui n'a pas accès au réseau du lab, et les VM du lab n'ont pas accès à l'API de leur hyperviseur.
 
@@ -55,3 +56,11 @@ cd backend && uvicorn app.main:app --port 8080              # terminal 2
 Le rejeu reprend la forme des réponses et une journée de mesures du lab réel, avec des adresses fictives. Il sert aux tests et aux captures, jamais au portail en service.
 
 Parcours de l'interface, sur une base vide : `python tools/e2e.py http://127.0.0.1:8080 captures` (demande Playwright).
+
+## Démo publique
+
+`npm run demo --prefix frontend` construit dans `frontend/dist-demo` la même interface, avec une API simulée (`frontend/src/demo.ts`). Le parc est fictif, les actions modifient seulement la mémoire du navigateur, et aucun serveur n'est contacté. Ce code n'est pas présent dans la version installée.
+
+Le workflow `demo.yml` la vérifie puis la publie sur GitHub Pages à chaque envoi sur `main`. Une seule préparation : **Settings > Pages > Source : GitHub Actions**.
+
+Vérification locale : `python tools/demo_e2e.py captures` (demande Playwright).

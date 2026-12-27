@@ -121,6 +121,11 @@ class VMware(Provider):
                              for d in dev if isinstance(d, vim.vm.device.VirtualEthernetCard)]}
 
     @guarded
+    def traits(self, ref):
+        v = self.vm(ref)
+        return {"os": v.config.guestFullName if v.config else "", "networks": [n.name for n in v.network]}
+
+    @guarded
     def options(self):
         out = {"pools": [], "nodes": [], "templates": [
             {"id": g.ref, "name": g.name, "node": g.node} for g in self.inventory().guests if g.template]}

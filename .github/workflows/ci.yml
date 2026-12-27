@@ -30,7 +30,7 @@ jobs:
         run: python -m pytest -q
         working-directory: backend
         env: { PCM_DATABASE_URL: "postgresql+psycopg://postgres:test@127.0.0.1/pcm" }
-      - run: npm ci && npm run build
+      - run: npm ci && npm run build && npm run demo
         working-directory: frontend
   docker:
     runs-on: ubuntu-latest

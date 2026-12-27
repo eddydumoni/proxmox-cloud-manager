@@ -66,9 +66,10 @@ def test_user_isolation(client):
     inv = client.get("/api/inventory").json()
     assert inv["guests"] == [] and inv["nodes"] == [] and "host" not in inv["connections"][0]
     t = {"connection_id": 1, "ref": "proxmox-01/lxc/116"}
+    assert client.get("/api/trends").json()["guests"] == {}
     assert client.get("/api/guests/detail", params=t).status_code == 404
     assert client.post("/api/guests/console", json=t).status_code == 404
-    for path in ("users", "audit", "connections", "backups", "insights", "alerts", "channels"):
+    for path in ("users", "audit", "connections", "backups", "insights", "alerts", "channels", "traits"):
         assert client.get(f"/api/{path}").status_code == 403, path
 
 
@@ -156,6 +157,20 @@ def test_insights_history_metrics(client):
     assert client.get("/metrics").status_code == 404
     m = client.get("/metrics", headers={"Authorization": "Bearer jeton"}).text
     assert 'pcm_guest_running{connection="Lab",kind="proxmox",name="WAZUH01"' in m
+
+
+def test_trends_traits_cost(client):
+    as_(client, ADMIN)
+    t = client.get("/api/trends").json()
+    row = t["guests"]["1|proxmox-01/lxc/117"]
+    assert len(row["cpu"]) == len(row["mem"]) == 48 and sum(v is not None for v in row["cpu"]) > 40
+    tr = client.get("/api/traits").json()
+    assert tr["1|proxmox-01/lxc/116"]["networks"] == ["LAB"] and len(tr) >= 10
+    assert client.get("/api/offers").json()[0]["cost"] is None, "aucun coût sans tarif saisi"
+    client.put("/api/price", json={"cpu": 2, "ram": 1, "disk": 0.5})
+    assert client.get("/api/offers").json()[0]["cost"] == 4.5
+    as_(client, USER)
+    assert set(client.get("/api/trends").json()["guests"]) <= {f"1|{g['ref']}" for g in client.get("/api/inventory").json()["guests"]}
 
 
 def test_console_relay(client):

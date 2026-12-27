@@ -6,6 +6,7 @@ import re
 import secrets
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from typing import Literal
 
@@ -24,7 +25,7 @@ from .providers import PORTS, CertificateError, ProviderError, make
 from .providers.base import check_tls, fingerprint
 from .security import COOKIE, LEVEL, audit, current, decrypt, encrypt, hash_password, login, logout, need, user_from_cookie
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 logging.getLogger("httpx").setLevel(logging.WARNING)
 DEFAULT_RULES = [("Hyperviseur injoignable", "connection", 0, 2, "critical"), ("Machine arrêtée", "stopped", 0, 2, "critical"),
@@ -381,6 +382,69 @@ def history(connection_id: int, ref: str, hours: int = 24, u: User = Any):
             Sample.connection_id == connection_id, Sample.ref == ref, Sample.ts > now() - hours * 3600
         ).group_by(bucket).order_by(bucket)).all()
     return [{"t": r[0], "cpu": r[1], "mem": r[2], "disk": r[3]} for r in rows]
+
+
+@app.get("/api/trends")
+def trends(u: User = Any):
+    """Processeur et mémoire de chaque machine sur 24 h, par demi-heure. Un trou vaut None."""
+    size, n = 1800, 48
+    first = now() // size - n + 1
+    slot = (Sample.ts - Sample.ts % size).label("t")
+    with Session() as s:
+        conns = s.scalars(select(Connection).where(Connection.enabled)).all()
+        man = core.managed_map(s)
+        rows = s.execute(select(Sample.connection_id, Sample.ref, slot, func.avg(Sample.cpu), func.avg(Sample.mem)).where(
+            Sample.ts >= first * size).group_by(Sample.connection_id, Sample.ref, slot)).all()
+    allowed = set()
+    for c in conns:
+        inv = core.state.get(c.id, {}).get("inventory")
+        for g in inv.guests if inv else []:
+            m = man.get((c.id, g.ref))
+            if LEVEL[u.role] or (m and m["name"] == g.name and m["owner_id"] == u.id):
+                allowed.add((c.id, g.ref))
+    out = {}
+    for cid, ref, t, cpu, mem in rows:
+        i = t // size - first
+        if (cid, ref) in allowed and 0 <= i < n:
+            row = out.setdefault(f"{cid}|{ref}", {"cpu": [None] * n, "mem": [None] * n})
+            row["cpu"][i] = None if cpu is None else round(cpu, 1)
+            row["mem"][i] = None if mem is None else round(mem, 1)
+    return {"start": first * size, "step": size, "guests": out}
+
+
+_traits: dict[tuple, tuple] = {}  # (connexion, ref, nom) -> (date de lecture, système et réseaux)
+
+
+@app.get("/api/traits")
+def traits(_: User = Oper):
+    """Système et réseaux de chaque machine. Relu au plus toutes les 10 minutes ; une machine illisible est omise."""
+    with Session() as s:
+        conns = s.scalars(select(Connection).where(Connection.enabled)).all()
+
+    def read(c):
+        st, got = core.state.get(c.id, {}), {}
+        inv = st.get("inventory")
+        for g in inv.guests if inv else []:
+            key = (c.id, g.ref, g.name)
+            old = _traits.get(key)
+            if st.get("ok") and (not old or old[0] < now() - 600):
+                try:
+                    old = _traits[key] = (now(), core.provider(c).traits(g.ref))
+                except ProviderError:
+                    pass
+            if old:
+                got[f"{c.id}|{g.ref}"] = old[1]
+        return got
+
+    out = {}
+    if conns:
+        with ThreadPoolExecutor(min(8, len(conns))) as ex:
+            for got in ex.map(read, conns):
+                out |= got
+    alive = {(int(k.split("|", 1)[0]), k.split("|", 1)[1]) for k in out}
+    for key in [k for k in list(_traits) if k[:2] not in alive]:
+        _traits.pop(key, None)
+    return out
 
 
 # ---------------------------------------------------------------- machines
@@ -796,11 +860,19 @@ class OfferIn(BaseModel):
     enabled: bool = True
 
 
+def monthly(spec: dict, price: dict | None) -> float | None:
+    """Coût mensuel d'une offre, ou None tant que l'administrateur n'a saisi aucun tarif."""
+    if not price or not any(price.values()):
+        return None
+    return round(spec["cpus"] * price["cpu"] + spec["mem_mb"] / 1024 * price["ram"] + spec["disk_gb"] * price["disk"], 2)
+
+
 @app.get("/api/offers")
 def offers(u: User = Any):
     with Session() as s:
         q = select(Offer).order_by(Offer.id)
-        return [o.dict() for o in s.scalars(q if LEVEL[u.role] else q.where(Offer.enabled))]
+        price = getattr(s.get(Setting, "price"), "value", None)
+        return [{**o.dict(), "cost": monthly(o.spec, price)} for o in s.scalars(q if LEVEL[u.role] else q.where(Offer.enabled))]
 
 
 @app.post("/api/offers")
