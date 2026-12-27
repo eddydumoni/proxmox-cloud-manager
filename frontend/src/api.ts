@@ -12,6 +12,13 @@ export type Inventory = { connections: Conn[]; nodes: Node[]; guests: Guest[]; s
 export type Op = { id: number; connection_id: number; ref: string; target: string; action: string; status: 'running' | 'ok' | 'error'; message: string; username: string; started: number; ended: number | null }
 export type Options = { nodes: { id: string; name: string; images: { id: string; name: string; for: string }[]; storages: { id: string; name?: string; free: number; for: string[] }[]; networks: { id: string; name: string; external: boolean }[] }[]; templates: { id: string; name: string; node: string }[]; pools: string[] }
 
+export type Trends = { start: number; step: number; guests: Record<string, { cpu: (number | null)[]; mem: (number | null)[] }> }
+export type Traits = Record<string, { os: string; networks: string[] }>
+/** Démo publique : l'API est simulée dans le navigateur, aucun serveur n'est contacté. */
+export const DEMO = import.meta.env.VITE_DEMO === '1'
+export const key = (g: { connection_id: number; ref: string }) => `${g.connection_id}|${g.ref}`
+export const open = (g: { connection_id: number; ref: string }, then = '') => { location.hash = `machines/${g.connection_id}/${encodeURIComponent(g.ref)}${then && '/' + then}` }
+
 export class ApiError extends Error {
   constructor(public status: number, public detail: any) {
     super(typeof detail === 'string' ? detail : Array.isArray(detail)
@@ -21,6 +28,7 @@ export class ApiError extends Error {
 }
 
 export async function api<T = any>(path: string, method = 'GET', body?: unknown): Promise<T> {
+  if (import.meta.env.VITE_DEMO === '1') return (await import('./demo')).answer(path, method, body) as Promise<T>
   let r: Response
   try {
     r = await fetch('/api' + path, { method, headers: { 'X-PCM': '1', ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined })

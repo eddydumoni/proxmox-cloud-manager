@@ -100,6 +100,12 @@ class Nutanix(Provider):
                            "value": "CD-ROM" if d.get("is_cdrom") else f"{(d.get('size') or 0) / 2**30:.0f} Go"}
                           for d in v.get("vm_disk_info") or []]}
 
+    def traits(self, ref):
+        names = {n["uuid"]: n.get("name") or f"VLAN {n.get('vlan_id')}" for n in self.call("GET", "/v2.0/networks/")["entities"]}
+        v = self.call("GET", f"/v2.0/vms/{self.uid(ref)}", include_vm_nic_config="true")
+        nets = [names.get(n.get("network_uuid")) for n in v.get("vm_nics") or []]
+        return {"os": "", "networks": list(dict.fromkeys(n for n in nets if n))}
+
     def options(self):
         images = [{"id": i["vm_disk_id"], "name": i["name"], "for": "vm",
                    "disk": i.get("image_type") == "DISK_IMAGE"}

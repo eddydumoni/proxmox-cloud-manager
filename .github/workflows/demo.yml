@@ -1,0 +1,28 @@
+name: Démo publique
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { contents: read, pages: write, id-token: write }
+concurrency: { group: pages, cancel-in-progress: true }
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: "${{ steps.pages.outputs.page_url }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci && npm run demo
+        working-directory: frontend
+      - name: Parcours de la démo dans Chromium
+        run: |
+          pip install playwright && playwright install --with-deps chromium
+          python tools/demo_e2e.py captures
+      # Réglage à faire une seule fois : Settings > Pages > Source : GitHub Actions
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: frontend/dist-demo }
+      - uses: actions/deploy-pages@v4
+        id: pages

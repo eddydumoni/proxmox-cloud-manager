@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api, bytes, duration, Guest, usePoll } from '../api'
-import { Empty, Field, Form, useApp } from '../ui'
+import { Empty, Field, Form, Skeleton, useApp } from '../ui'
 
 const KIND: Record<string, [string, string]> = { undersized: ['Mémoire trop juste', 'crit'], disk: ['Disque presque plein', 'crit'], oversized: ['Surdimensionnée', 'warn'], idle: ['Inactive', 'warn'], stopped: ['Arrêtée', ''] }
 export function Insights() {
@@ -8,7 +8,7 @@ export function Insights() {
   const { data: d, reload } = usePoll<{ since: number | null; tips: any[]; price: { cpu: number; ram: number; disk: number } | null }>('/insights', 60)
   const [p, setP] = useState({ cpu: 0, ram: 0, disk: 0 })
   useEffect(() => { if (d?.price) setP(d.price) }, [d?.price && JSON.stringify(d.price)])
-  if (!d || !inv) return <p className="boot">Analyse des mesures…</p>
+  if (!d || !inv) return <Skeleton rows={2} />
   const tips = [...d.tips].sort((a, b) => Object.keys(KIND).indexOf(a.kind) - Object.keys(KIND).indexOf(b.kind))
   // Une machine peut être à la fois inactive et surdimensionnée : son gain ne compte qu'une fois.
   const best = new Map<string, number>()

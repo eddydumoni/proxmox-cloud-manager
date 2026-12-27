@@ -9,3 +9,4 @@ data/
 *.pem
 .pytest_cache/
 .ruff_cache/
+dist-demo/

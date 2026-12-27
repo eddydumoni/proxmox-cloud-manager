@@ -63,6 +63,7 @@ def test_proxmox_inventory(px):
     assert g["K3S01"].mem_host_view and not g["WAZUH01"].mem_host_view
     assert inv.nodes[0].cpu is None, "sans Sys.Audit, la charge du nœud est inconnue et ne doit pas valoir 0"
     assert px.detail(g["SUPERVISION01"].ref)["ips"] == ["192.0.2.20"], "les interfaces Docker sont ignorées"
+    assert px.traits(g["SUPERVISION01"].ref)["networks"] == ["LAB"]
 
 
 def test_proxmox_cycle_ct(px):
@@ -93,6 +94,7 @@ def test_nutanix_cycle(ahv):
     p = make("nutanix", host="127.0.0.1", port=ahv, username="admin", secret="secret", cert_pem=pem(ahv))
     g, = p.inventory().guests
     assert g.cpu == 5.3 and g.mem_used is None, "-1 signifie inconnu chez Nutanix"
+    assert p.traits(g.ref)["networks"] == ["VLAN10"]
     o = p.options()["nodes"][0]
     cycle(p, dict(type="vm", node="", name="essai-ahv", image=o["images"][0]["id"], storage=o["storages"][0]["id"],
                   network=o["networks"][0]["id"], cpus=1, mem_mb=512, disk_gb=4, start=True))
@@ -119,6 +121,7 @@ def test_vmware_cycle(mode, port):
         inv = p.inventory()
         assert inv.guests and inv.nodes and inv.storages
         assert inv.guests[0].node in {n.name for n in inv.nodes}
+        assert p.traits(inv.guests[0].ref)["networks"]
         o = p.options()["nodes"][0]
         cycle(p, dict(type="vm", node=o["id"], name="essai-vmw", image="", storage=o["storages"][0]["id"],
                       network=o["networks"][0]["id"], cpus=1, mem_mb=512, disk_gb=4, start=True))

@@ -7,6 +7,8 @@
 
 Un portail web pour gérer son cloud privé, sur **Proxmox VE**, **VMware vSphere** (ESXi et vCenter) et **Nutanix AHV**. Les machines de tous les hyperviseurs sont réunies au même endroit, et chaque utilisateur peut demander la sienne.
 
+**[Essayer la démo en ligne](https://eddydumoni.github.io/proxmox-cloud-manager/)** : la vraie interface avec un parc fictif, directement dans le navigateur. Aucun compte, aucun serveur derrière.
+
 ![Vue d'ensemble](docs/images/accueil.png)
 
 ## Fonctions
@@ -14,6 +16,8 @@ Un portail web pour gérer son cloud privé, sur **Proxmox VE**, **VMware vSpher
 | Domaine | Ce que fait le portail |
 | --- | --- |
 | Multi-hyperviseurs | Inventaire commun, connexion testée avant enregistrement, certificat épinglé |
+| Vue d'ensemble | Jauges et courbes du parc sur 24 h, carte de charge de chaque nœud |
+| Topologie | Carte interactive : hyperviseur, nœud, machine, réseau |
 | Machines | Création, clonage, démarrage, arrêt, ressources, migration, suppression |
 | Console | Écran de la machine dans le navigateur, sans ouvrir Proxmox |
 | Snapshots | Création, restauration, planification avec nombre conservé |
@@ -61,6 +65,10 @@ docker compose up -d --build
 Ouvrir ensuite <http://127.0.0.1:8080>. Le premier écran crée le compte administrateur.
 
 ## Aperçu
+
+| Topologie | Machines |
+| --- | --- |
+| ![Topologie](docs/images/topologie.png) | ![Machines en cartes](docs/images/cartes.png) |
 
 | Machines | Libre-service |
 | --- | --- |

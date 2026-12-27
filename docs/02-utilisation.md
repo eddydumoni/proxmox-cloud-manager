@@ -4,15 +4,27 @@
 
 ![Vue d'ensemble](images/accueil.png)
 
-Chaque rectangle est une machine. Sa **surface** représente la mémoire attribuée, sa **couleur** la charge du processeur, et des hachures signalent une machine arrêtée. Un clic ouvre la fiche.
+En haut, l'état du parc : machines en marche, processeur, mémoire et stockage, puis les 24 dernières heures. Les moyennes sont pondérées par la taille des machines. Une VM dont l'hyperviseur ne connaît pas la mémoire interne n'est pas comptée, et le portail l'indique.
+
+Dessous, chaque rectangle est une machine. Sa **surface** représente la mémoire attribuée, sa **couleur** la charge du processeur ou de la mémoire, au choix, et sa courbe les 24 dernières heures. Des hachures signalent une machine arrêtée. Un clic ouvre la fiche.
 
 - **Ctrl K** : aller directement à une machine ou une page.
 - **Œil**, en bas à gauche : mode présentation, qui masque adresses IP, comptes et empreintes avant une capture ou un partage d'écran.
-- **Lune** : thème sombre.
+- **Lune** : thème sombre. **Palette** : couleur de l'interface.
+
+## Topologie
+
+![Topologie](images/topologie.png)
+
+Chaque machine est reliée à son nœud et à ses réseaux. Survoler un élément met son chemin en valeur, cliquer sur un hyperviseur, un nœud ou un réseau le garde affiché. Les réseaux sont relus au plus toutes les 10 minutes. Un réseau que l'hyperviseur ne communique pas à ce compte n'apparaît pas.
 
 ## Machines
 
 ![Liste des machines](images/machines.png)
+
+Un clic sur un titre de colonne trie la liste. Les icônes à droite ouvrent la console ou un snapshot sans passer par la fiche. Les pastilles donnent le système : ronde pour un conteneur, carrée pour une VM.
+
+![Machines en cartes](images/cartes.png)
 
 ### Fiche d'une machine
 
@@ -48,7 +60,7 @@ La machine doit être arrêtée et son nom saisi en entier. La suppression effac
 
 ![Libre-service](images/libre-service.png)
 
-1. L'administrateur publie une **offre** : taille, modèle, réseau, durée maximale.
+1. L'administrateur publie une **offre** : taille, modèle, réseau, durée maximale. Un catalogue vide propose quatre points de départ. Le coût mensuel s'affiche si des tarifs sont saisis dans **Optimisation**.
 2. L'utilisateur demande une machine et choisit son accès.
 3. Un opérateur accepte ou refuse, sauf si l'offre ne demande pas de validation.
 4. La machine est créée et apparaît chez l'utilisateur, qui ne voit que les siennes.

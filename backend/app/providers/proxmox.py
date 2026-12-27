@@ -137,6 +137,11 @@ class Proxmox(Provider):
                 "description": cfg.get("description", ""),
                 "ips": [a for n, a in ips if not virtual.match(n)]}
 
+    def traits(self, ref):
+        cfg = self.call("GET", self.path(ref) + "/config") or {}
+        nets = [re.search(r"(?:^|,)bridge=([^,]+)", str(v)) for k, v in sorted(cfg.items()) if re.fullmatch(r"net\d+", k)]
+        return {"os": cfg.get("ostype", ""), "networks": list(dict.fromkeys(m[1] for m in nets if m))}
+
     def history(self, ref):
         """Historique tenu par Proxmox, repris au premier branchement."""
         def rate(a, b):
