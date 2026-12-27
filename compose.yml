@@ -1,0 +1,29 @@
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: pcm
+      POSTGRES_USER: pcm
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copier .env.example vers .env}
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pcm"]
+      interval: 5s
+      retries: 12
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      PCM_DATABASE_URL: postgresql+psycopg://pcm:${POSTGRES_PASSWORD}@db/pcm
+      PCM_SECRET_KEY: ${PCM_SECRET_KEY:?Copier .env.example vers .env}
+      PCM_METRICS_TOKEN: ${PCM_METRICS_TOKEN:-}
+      PCM_COOKIE_SECURE: ${PCM_COOKIE_SECURE:-0}
+    # Écoute locale par défaut. Mettre PCM_BIND=0.0.0.0 seulement derrière un proxy HTTPS.
+    ports: ["${PCM_BIND:-127.0.0.1}:${PCM_PORT:-8080}:8080"]
+    volumes: [data:/data]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+volumes: { db: {}, data: {} }

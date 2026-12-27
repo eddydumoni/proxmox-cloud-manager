@@ -1,0 +1,82 @@
+name: Vérification
+on:
+  push: { branches: [main], tags: ["v*"] }
+  pull_request:
+permissions: { contents: read }
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env: { POSTGRES_PASSWORD: test, POSTGRES_DB: pcm }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13", cache: pip, cache-dependency-path: backend/requirements*.txt }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - name: Simulateur vCenter officiel (govmomi)
+        run: mkdir -p /tmp/vcsim && curl -fsSL https://github.com/vmware/govmomi/releases/latest/download/vcsim_Linux_x86_64.tar.gz | tar xz -C /tmp/vcsim
+      - run: pip install -r backend/requirements-dev.txt
+      - run: ruff check .
+        working-directory: backend
+      - name: Tests avec SQLite
+        run: python -m pytest -q
+        working-directory: backend
+      - name: Tests avec PostgreSQL
+        run: python -m pytest -q
+        working-directory: backend
+        env: { PCM_DATABASE_URL: "postgresql+psycopg://postgres:test@127.0.0.1/pcm" }
+      - run: npm ci && npm run build
+        working-directory: frontend
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construction et démarrage de la pile complète
+        run: |
+          printf 'POSTGRES_PASSWORD=%s\nPCM_SECRET_KEY=%s\n' "$(openssl rand -hex 16)" "$(openssl rand -hex 32)" > .env
+          docker compose up -d --build --wait --wait-timeout 180
+          curl -fsS http://127.0.0.1:8080/api/status | grep '"ready":false'
+          curl -fsS http://127.0.0.1:8080/ | grep 'Proxmox Cloud Manager'
+      - if: failure()
+        run: docker compose logs
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Lancement par demarrer.ps1
+        shell: pwsh
+        run: |
+          npm ci --prefix frontend; npm run build --prefix frontend
+          Copy-Item -Recurse frontend/dist static
+          $p = Start-Process powershell -ArgumentList '-ExecutionPolicy Bypass -File demarrer.ps1' -PassThru -RedirectStandardOutput out.txt -RedirectStandardError err.txt
+          foreach ($i in 1..60) { Start-Sleep 3; try { $r = Invoke-RestMethod http://127.0.0.1:8080/api/status; break } catch {} }
+          Get-Content out.txt, err.txt
+          if ($r.ready -ne $false) { exit 1 }
+          if ((Invoke-WebRequest http://127.0.0.1:8080/).Content -notmatch 'Proxmox Cloud Manager') { exit 1 }
+          Stop-Process -Id $p.Id -Force
+  publication:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [tests, docker, windows]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --prefix frontend && npm run build --prefix frontend
+      - name: Archive prête à lancer
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          d=proxmox-cloud-manager; mkdir -p $d/backend
+          cp -r frontend/dist $d/static; cp -r backend/app backend/requirements.txt $d/backend/; cp demarrer.ps1 LICENSE $d/
+          zip -qr $d.zip $d
+          gh release create "$GITHUB_REF_NAME" $d.zip --title "Version ${GITHUB_REF_NAME#v}" --notes "Sous Windows : décompresser l'archive, puis lancer demarrer.ps1. Détails dans docs/01-installation.md."
